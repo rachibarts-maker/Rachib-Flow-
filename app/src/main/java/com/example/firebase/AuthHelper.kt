@@ -124,11 +124,7 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             val elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
             Log.w(TAG, "Primary Sign-In cancelled after ${elapsedMs}ms: ${e.message}", e)
-            if (elapsedMs >= 900L) {
-                onAuthCancelled()
-                return@launch
-            }
-            // Fast cancellation (<900ms) often indicates Play Services / SHA-1 mismatch or OEM CredentialManager quirk; try GoogleIdOption fallback.
+            // Always try GetGoogleIdOption fallback if primary was cancelled/rejected
         } catch (e: GetCredentialException) {
             Log.w(TAG, "Primary GetSignInWithGoogleOption failed (${e::class.java.simpleName}): ${e.message}", e)
         } catch (e: Exception) {
@@ -156,30 +152,21 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             val elapsedMs = SystemClock.elapsedRealtime() - fallbackStartedAtMs
             Log.w(TAG, "Fallback Sign-In cancelled after ${elapsedMs}ms: ${e.message}", e)
-            if (elapsedMs >= 900L) {
+            if (elapsedMs >= 1500L) {
                 onAuthCancelled()
             } else {
-                val sha1 = getAppSigningSha1(activityContext)
                 onAuthError(
-                    "Google Sign-In was rejected by Play Services (possible SHA-1 signing mismatch on GitHub APK). " +
-                        (sha1?.let { "App SHA-1: $it. Use DEBUG_KEYSTORE_BASE64 in GitHub Secrets or download the APK from AI Studio." }
-                            ?: "Download the APK directly from AI Studio or check DEBUG_KEYSTORE_BASE64.")
+                    "Google Sign-In was rejected or cancelled (if the Google account picker did not open, add this APK's SHA-1 fingerprint in Firebase Console)."
                 )
             }
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No Google credential available", e)
-            val sha1 = getAppSigningSha1(activityContext)
             onAuthError(
-                "No Google account available for Sign-In on this device, or app signing SHA-1 is not registered in Firebase." +
-                    (sha1?.let { " (SHA-1: $it)" } ?: "")
+                "No Google account available for Sign-In on this device, or this APK's SHA-1 is not registered in Firebase Console."
             )
         } catch (e: GetCredentialException) {
             Log.e(TAG, "Fallback Google Sign-In failed (${e::class.java.simpleName})", e)
-            val sha1 = getAppSigningSha1(activityContext)
-            onAuthError(
-                (e.errorMessage?.toString() ?: e.localizedMessage ?: "Google Sign-In failed") +
-                    (sha1?.let { "\nApp SHA-1: $it" } ?: "")
-            )
+            onAuthError(e.errorMessage?.toString() ?: e.localizedMessage ?: "Google Sign-In failed")
         } catch (e: Exception) {
             Log.e(TAG, "Fallback Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Sign in failed")
@@ -240,8 +227,12 @@ private fun resolveDefaultWebClientId(context: Context): String? {
     }
 }
 
+fun getAppSigningSha1(context: Context): String? = getSigningDigest(context, "SHA-1")
+
+fun getAppSigningSha256(context: Context): String? = getSigningDigest(context, "SHA-256")
+
 @Suppress("DEPRECATION")
-private fun getAppSigningSha1(context: Context): String? = try {
+private fun getSigningDigest(context: Context, algorithm: String): String? = try {
     val pm = context.packageManager
     val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
@@ -250,7 +241,7 @@ private fun getAppSigningSha1(context: Context): String? = try {
         pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures
     }
     val certBytes = certs?.firstOrNull()?.toByteArray() ?: return null
-    val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+    val digest = MessageDigest.getInstance(algorithm).digest(certBytes)
     digest.joinToString(":") { "%02X".format(it) }
 } catch (_: Exception) {
     null
