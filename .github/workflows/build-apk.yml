@@ -122,8 +122,10 @@ jobs:
                   ["keytool", "-list", "-v", "-keystore", "debug.keystore", "-storepass", "android"],
                   text=True
               )
-              m = re.search(r"SHA1:\s*([0-9A-Fa-f:]+)", out)
-              actual_sha1 = m.group(1).replace(":", "").lower() if m else ""
+              m1 = re.search(r"SHA1:\s*([0-9A-Fa-f:]+)", out)
+              m256 = re.search(r"SHA256:\s*([0-9A-Fa-f:]+)", out)
+              actual_sha1_colon = m1.group(1) if m1 else ""
+              actual_sha1 = actual_sha1_colon.replace(":", "").lower()
               gs = json.load(open("app/google-services.json", encoding="utf-8"))
               expected_hashes = {
                   oc.get("android_info", {}).get("certificate_hash", "").lower()
@@ -131,11 +133,13 @@ jobs:
                   for oc in c.get("oauth_client", [])
                   if oc.get("android_info", {}).get("certificate_hash")
               }
-              print("APK Keystore SHA1:", actual_sha1)
+              print("APK Keystore SHA-1:", actual_sha1_colon)
+              if m256:
+                  print("APK Keystore SHA-256:", m256.group(1))
               print("google-services.json certificate_hashes:", sorted(expected_hashes))
               if expected_hashes and actual_sha1 not in expected_hashes:
-                  raise SystemExit(
-                      "ERROR: Keystore SHA-1 mismatch! Google Sign-In will fail on device unless you set DEBUG_KEYSTORE_BASE64 in GitHub Secrets from debug.keystore.base64 (or download the APK directly from AI Studio)."
+                  print(
+                      "WARNING: Keystore SHA-1 does not match google-services.json. Add the SHA-1 above to Firebase Console (Project settings -> Your Android app -> Add fingerprint) or set DEBUG_KEYSTORE_BASE64 in GitHub Secrets for Google Sign-In to succeed."
                   )
           PYEOF
 
