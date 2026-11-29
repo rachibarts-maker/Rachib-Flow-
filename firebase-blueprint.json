@@ -1,0 +1,308 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Rachib Flow user profile with 18+ age verification status and credit balance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "birthYear": {
+          "type": "integer",
+          "description": "Verified birth year."
+        },
+        "birthMonth": {
+          "type": "integer",
+          "description": "Verified birth month (1-12)."
+        },
+        "birthDay": {
+          "type": "integer",
+          "description": "Verified birth day (1-31)."
+        },
+        "ageStatus": {
+          "type": "string",
+          "enum": ["UNVERIFIED", "VERIFIED_18_PLUS", "UNDER_18_BLOCKED"],
+          "description": "18+ age gate status."
+        },
+        "credits": {
+          "type": "integer",
+          "description": "Available AI generation credits."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Preferred voiceover language tag."
+        },
+        "visibleWatermark": {
+          "type": "boolean",
+          "description": "Whether visible watermark is enabled on exports."
+        },
+        "autoSubtitles": {
+          "type": "boolean",
+          "description": "Default auto-subtitles preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "ageStatus", "credits", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "FlowNotification": {
+      "title": "FlowNotification",
+      "description": "Generation activity log entry shown in the Notifications screen.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short status title such as Success! or Generation failed."
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed generation summary or error reason."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SUCCESS", "FAILED"],
+          "description": "Notification outcome status."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional related FlowProject ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when logged."
+        }
+      },
+      "required": ["userId", "title", "message", "status", "createdAt"]
+    },
+    "FlowProject": {
+      "title": "FlowProject",
+      "description": "Multi-scene video storyboard project generated in Rachib Flow.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Original creative prompt."
+        },
+        "style": {
+          "type": "string",
+          "enum": ["CINEMATIC", "REALISTIC", "ANIME", "THREE_D", "DOCUMENTARY", "CYBERPUNK"],
+          "description": "Visual generation style."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["RATIO_16_9", "RATIO_9_16", "RATIO_1_1"],
+          "description": "Output aspect ratio."
+        },
+        "voiceTone": {
+          "type": "string",
+          "enum": ["STORYTELLING", "NARRATION", "ENERGETIC", "CALM"],
+          "description": "Voiceover tone preset."
+        },
+        "voiceLanguage": {
+          "type": "string",
+          "description": "Voiceover BCP-47 language tag."
+        },
+        "voiceSpeed": {
+          "type": "number",
+          "description": "Speech rate multiplier (0.5 to 2.0)."
+        },
+        "subtitlesEnabled": {
+          "type": "boolean",
+          "description": "Whether auto-subtitles are enabled."
+        },
+        "ambientMusic": {
+          "type": "string",
+          "enum": ["NONE", "CINEMATIC_DRONE", "LOFI_CHILL", "EPIC_PULSE"],
+          "description": "Background ambient music preset."
+        },
+        "queueStatus": {
+          "type": "string",
+          "enum": ["DRAFT", "QUEUED", "GENERATING", "READY", "EXPORTED"],
+          "description": "Project generation queue status."
+        },
+        "sceneCount": {
+          "type": "integer",
+          "description": "Number of scenes in the project."
+        },
+        "totalDurationSec": {
+          "type": "integer",
+          "description": "Total duration in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId", "title", "prompt", "style", "aspectRatio",
+        "voiceTone", "voiceLanguage", "voiceSpeed", "subtitlesEnabled",
+        "ambientMusic", "queueStatus", "sceneCount", "totalDurationSec",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "FlowScene": {
+      "title": "FlowScene",
+      "description": "Individual scene block inside a Rachib Flow storyboard project.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent FlowProject document ID."
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Zero-based scene order index."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short scene heading."
+        },
+        "narration": {
+          "type": "string",
+          "description": "Voiceover narration script for this scene."
+        },
+        "visualPrompt": {
+          "type": "string",
+          "description": "Detailed image generation prompt for this scene."
+        },
+        "subtitleText": {
+          "type": "string",
+          "description": "On-screen subtitle text."
+        },
+        "cameraMotion": {
+          "type": "string",
+          "enum": ["ZOOM_IN", "ZOOM_OUT", "PAN_LEFT", "PAN_RIGHT", "STATIC"],
+          "description": "Ken Burns motion preset for video assembly."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Scene clip duration in seconds."
+        },
+        "localImagePath": {
+          "type": "string",
+          "description": "Optional on-device file path for generated scene artwork."
+        },
+        "sceneStatus": {
+          "type": "string",
+          "enum": ["SCRIPTED", "GENERATING_IMAGE", "IMAGE_READY", "ERROR"],
+          "description": "Current scene asset state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "userId", "projectId", "orderIndex", "title", "narration",
+        "visualPrompt", "subtitleText", "cameraMotion", "durationSec",
+        "sceneStatus", "createdAt", "updatedAt"
+      ]
+    },
+    "FlowPhoto": {
+      "title": "FlowPhoto",
+      "description": "Standalone AI photo generated in Text-to-Photo mode.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Photo generation prompt."
+        },
+        "style": {
+          "type": "string",
+          "enum": ["CINEMATIC", "REALISTIC", "ANIME", "THREE_D", "DOCUMENTARY", "CYBERPUNK"],
+          "description": "Visual style."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["RATIO_16_9", "RATIO_9_16", "RATIO_1_1"],
+          "description": "Image aspect ratio."
+        },
+        "localImagePath": {
+          "type": "string",
+          "description": "Optional on-device file path for the generated photo."
+        },
+        "photoStatus": {
+          "type": "string",
+          "enum": ["QUEUED", "READY", "ERROR"],
+          "description": "Photo generation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": ["userId", "prompt", "style", "aspectRatio", "photoStatus", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, age gate status, and credits."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/FlowProject" },
+      "description": "User's Rachib Flow video storyboard projects."
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/FlowScene" },
+      "description": "Scenes belonging to a Rachib Flow project."
+    },
+    "/users/{userId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/FlowPhoto" },
+      "description": "Standalone AI photos generated by the user."
+    }
+  }
+}

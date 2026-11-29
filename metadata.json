@@ -1,0 +1,6 @@
+{
+  "name": "Rachib Flow",
+  "description": "AI-powered studio for multi-scene storyboards, long-form video assembly, high-resolution AI photos, and natural voiceovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
