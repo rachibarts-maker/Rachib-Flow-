@@ -37,17 +37,68 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f app/google-services.json ]; then
-            TRIMMED_GS="$(printf '%s' "$GOOGLE_SERVICES_JSON" | sed -e 's/^[[:space:]]*//')"
-            if [[ "$TRIMMED_GS" == \{* ]]; then
-              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            else
-              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | base64 -d > app/google-services.json
-            fi
-          fi
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ] && [ ! -f debug.keystore ]; then
-            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
-          fi
+          python3 - <<'PYEOF'
+          import base64, json, os, re, subprocess
+
+          gs_raw = os.environ.get("GOOGLE_SERVICES_JSON", "")
+          if gs_raw.strip() and not os.path.exists("app/google-services.json"):
+              cleaned = gs_raw.lstrip("\ufeff").strip()
+              parsed = None
+              candidates = [cleaned]
+              start = cleaned.find("{")
+              end = cleaned.rfind("}")
+              if start != -1 and end > start:
+                  candidates.append(cleaned[start:end + 1])
+              b64_only = re.sub(r"[^A-Za-z0-9+/=_-]", "", cleaned)
+              if b64_only:
+                  padded = b64_only + "=" * (-len(b64_only) % 4)
+                  for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                      try:
+                          candidates.append(decoder(padded).decode("utf-8", errors="ignore").lstrip("\ufeff").strip())
+                      except Exception:
+                          pass
+              for cand in candidates:
+                  try:
+                      obj = json.loads(cand)
+                      if isinstance(obj, dict) and ("project_info" in obj or "client" in obj):
+                          parsed = obj
+                          break
+                  except Exception:
+                      pass
+              if parsed is None:
+                  raise SystemExit("ERROR: GOOGLE_SERVICES_JSON secret is not valid google-services.json content.")
+              with open("app/google-services.json", "w", encoding="utf-8") as f:
+                  json.dump(parsed, f, indent=2)
+              print("Restored app/google-services.json successfully.")
+
+          ks_raw = os.environ.get("DEBUG_KEYSTORE_BASE64", "")
+          if ks_raw.strip() and not os.path.exists("debug.keystore"):
+              b64_ks = re.sub(r"[^A-Za-z0-9+/=_-]", "", ks_raw)
+              b64_ks += "=" * (-len(b64_ks) % 4)
+              decoded_ok = False
+              for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                  try:
+                      data = decoder(b64_ks)
+                      if len(data) < 100:
+                          continue
+                      with open("debug.keystore", "wb") as f:
+                          f.write(data)
+                      res = subprocess.run(
+                          ["keytool", "-list", "-keystore", "debug.keystore", "-storepass", "android"],
+                          stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL,
+                      )
+                      if res.returncode == 0:
+                          decoded_ok = True
+                          print("Restored debug.keystore successfully.")
+                          break
+                      os.remove("debug.keystore")
+                  except Exception:
+                      if os.path.exists("debug.keystore"):
+                          os.remove("debug.keystore")
+              if not decoded_ok:
+                  print("WARNING: DEBUG_KEYSTORE_BASE64 could not be verified as a valid keystore; falling back to generated debug keystore.")
+          PYEOF
 
       - name: Prepare debug keystore
         run: |
