@@ -97,7 +97,7 @@ jobs:
                       if os.path.exists("debug.keystore"):
                           os.remove("debug.keystore")
               if not decoded_ok:
-                  print("WARNING: DEBUG_KEYSTORE_BASE64 could not be verified as a valid keystore; falling back to generated debug keystore.")
+                  raise SystemExit("ERROR: DEBUG_KEYSTORE_BASE64 could not be decoded as a valid Android debug keystore. Re-copy the full contents of debug.keystore.base64 into GitHub Secrets.")
           PYEOF
 
       - name: Prepare debug keystore
@@ -115,6 +115,29 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          python3 - <<'PYEOF'
+          import json, os, re, subprocess
+          if os.path.exists("app/google-services.json") and os.path.exists("debug.keystore"):
+              out = subprocess.check_output(
+                  ["keytool", "-list", "-v", "-keystore", "debug.keystore", "-storepass", "android"],
+                  text=True
+              )
+              m = re.search(r"SHA1:\s*([0-9A-Fa-f:]+)", out)
+              actual_sha1 = m.group(1).replace(":", "").lower() if m else ""
+              gs = json.load(open("app/google-services.json", encoding="utf-8"))
+              expected_hashes = {
+                  oc.get("android_info", {}).get("certificate_hash", "").lower()
+                  for c in gs.get("client", [])
+                  for oc in c.get("oauth_client", [])
+                  if oc.get("android_info", {}).get("certificate_hash")
+              }
+              print("APK Keystore SHA1:", actual_sha1)
+              print("google-services.json certificate_hashes:", sorted(expected_hashes))
+              if expected_hashes and actual_sha1 not in expected_hashes:
+                  raise SystemExit(
+                      "ERROR: Keystore SHA-1 mismatch! Google Sign-In will fail on device unless you set DEBUG_KEYSTORE_BASE64 in GitHub Secrets from debug.keystore.base64 (or download the APK directly from AI Studio)."
+                  )
+          PYEOF
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4

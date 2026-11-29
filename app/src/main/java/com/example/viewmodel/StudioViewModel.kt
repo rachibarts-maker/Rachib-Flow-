@@ -188,11 +188,22 @@ class StudioViewModel(
 
     val speakingId: StateFlow<String?> = voiceoverEngine.speakingId
 
+    private val _profileInitError = MutableStateFlow<String?>(null)
+    val profileInitError: StateFlow<String?> = _profileInitError.asStateFlow()
+
     private var previewJob: Job? = null
 
     init {
+        retryProfileInitialization()
+    }
+
+    fun retryProfileInitialization() {
+        _profileInitError.value = null
         viewModelScope.launch {
             repository.ensureUserProfile(currentUserId, currentUserDisplayName)
+                .onFailure { err ->
+                    _profileInitError.value = err.message ?: "Unable to initialize your profile."
+                }
         }
     }
 

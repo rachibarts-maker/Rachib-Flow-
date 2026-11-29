@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -118,36 +120,18 @@ private fun AuthenticatedFlowGate(
     onSignOut: () -> Unit
 ) {
     val profileState by viewModel.userProfileState.collectAsStateWithLifecycle()
+    val profileInitError by viewModel.profileInitError.collectAsStateWithLifecycle()
     val controls by viewModel.controls.collectAsStateWithLifecycle()
 
     when (val state = profileState) {
         is UiState.Loading -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(StudioBackground),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = FlowCyan)
-            }
-        }
-        is UiState.Error -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(StudioBackground),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = state.message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
+            if (!profileInitError.isNullOrBlank()) {
+                ProfileLoadErrorScreen(
+                    message = profileInitError!!,
+                    onRetry = viewModel::retryProfileInitialization,
+                    onSignOut = onSignOut
                 )
-            }
-        }
-        is UiState.Success -> {
-            val profile = state.data
-            if (profile == null) {
+            } else {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -155,6 +139,34 @@ private fun AuthenticatedFlowGate(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(color = FlowCyan)
+                }
+            }
+        }
+        is UiState.Error -> {
+            ProfileLoadErrorScreen(
+                message = state.message,
+                onRetry = viewModel::retryProfileInitialization,
+                onSignOut = onSignOut
+            )
+        }
+        is UiState.Success -> {
+            val profile = state.data
+            if (profile == null) {
+                if (!profileInitError.isNullOrBlank()) {
+                    ProfileLoadErrorScreen(
+                        message = profileInitError!!,
+                        onRetry = viewModel::retryProfileInitialization,
+                        onSignOut = onSignOut
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(StudioBackground),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = FlowCyan)
+                    }
                 }
             } else if (profile.resolvedAgeStatus() != AgeStatus.VERIFIED_18_PLUS) {
                 AgeVerificationScreen(
@@ -199,5 +211,44 @@ private fun MissingFirebaseConfigScreen() {
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+private fun ProfileLoadErrorScreen(
+    message: String,
+    onRetry: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StudioBackground)
+            .systemBarsPadding()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Connection Error",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(onClick = onRetry) {
+            Text("Retry")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(onClick = onSignOut) {
+            Text("Sign out")
+        }
     }
 }

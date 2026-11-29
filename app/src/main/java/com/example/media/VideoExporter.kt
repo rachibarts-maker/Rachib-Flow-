@@ -208,22 +208,33 @@ object VideoExporter {
         require(file.exists()) { "Image file not found on device." }
         var saved = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/RachibFlow")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
             val resolver = context.contentResolver
-            val itemUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            if (itemUri != null) {
-                resolver.openOutputStream(itemUri)?.use { out ->
-                    FileInputStream(file).use { input -> input.copyTo(out) }
+            var itemUri: Uri? = null
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/RachibFlow")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
-                values.clear()
-                values.put(MediaStore.Images.Media.IS_PENDING, 0)
-                resolver.update(itemUri, values, null, null)
-                saved = true
+                itemUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (itemUri != null) {
+                    resolver.openOutputStream(itemUri)?.use { out ->
+                        FileInputStream(file).use { input -> input.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    resolver.update(itemUri, values, null, null)
+                    saved = true
+                }
+            } catch (_: Exception) {
+                itemUri?.let { uri ->
+                    try {
+                        resolver.delete(uri, null, null)
+                    } catch (_: Exception) {
+                    }
+                }
+                saved = false
             }
         }
         val shareUri = FileProvider.getUriForFile(
